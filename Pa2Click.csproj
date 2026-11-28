@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Pa2Click</AssemblyName>
+    <RootNamespace>Pa2Click</RootNamespace>
+    <Product>Pa2Click</Product>
+    <Description>Autoclicker optimisé pour Roblox</Description>
+    <Version>1.0.0</Version>
+    <TieredPGO>true</TieredPGO>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Pa2Click.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- Release builds carry no local paths (no PDB, source paths remapped), so the .exe is safe to share. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+  </PropertyGroup>
+
+</Project>

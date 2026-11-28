@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+dist/
+publish/
+*.pdb
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Local tools / notes (not part of the project)
+.claude/
+TUTO_GITHUB.md
