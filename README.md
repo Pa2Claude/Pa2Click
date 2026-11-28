@@ -42,6 +42,8 @@ Pa2Click envoie chaque clic proprement : appui, court maintien, puis relâchemen
 2. Lance-le. Si Windows SmartScreen s'affiche, clique sur *Informations complémentaires* puis *Exécuter quand même* (l'exe n'est pas signé).
 3. Il faut le **.NET 9 Desktop Runtime**. S'il manque, Windows propose de l'installer ; sinon, il se télécharge sur [dotnet.microsoft.com](https://dotnet.microsoft.com/download/dotnet/9.0) (*.NET Desktop Runtime 9*, x64).
 
+**Dans la recherche Windows :** au premier lancement, Pa2Click ajoute un raccourci dans ton menu Démarrer. Ensuite, appuie sur la touche Windows, tape `Pa2Click` et appuie sur Entrée. Range l'exe dans un dossier fixe (par exemple `Documents\Pa2Click`) : si tu le déplaces, relance-le une fois depuis son nouvel emplacement et le raccourci se met à jour tout seul.
+
 ## Utilisation
 
 1. Choisis ta vitesse et ton bouton.
@@ -70,6 +72,7 @@ L'exécutable est créé dans `dist\Pa2Click.exe`.
 | `MainWindow.xaml(.cs)` | Interface : onglets Clicker et Réglages |
 | `AppSettings.cs` | Sauvegarde des réglages |
 | `Native.cs` | Appels Windows (P/Invoke) |
+| `StartMenuShortcut.cs` | Raccourci dans le menu Démarrer (recherche Windows) |
 
 ## Avertissement
 

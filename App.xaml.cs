@@ -19,6 +19,11 @@ public partial class App : Application
 
         // Palette must exist before the window is built.
         ThemeManager.Apply();
+
+        // Findable from the Windows search ("Pa2Click"), off the UI thread.
+        var shortcutThread = new Thread(StartMenuShortcut.Ensure) { IsBackground = true };
+        shortcutThread.SetApartmentState(ApartmentState.STA);
+        shortcutThread.Start();
         base.OnStartup(e);
     }
 }
