@@ -103,7 +103,7 @@
                                     </StackPanel>
                                 </Grid>
 
-                                <Slider x:Name="CpsSlider" Style="{StaticResource ModernSlider}" Minimum="1" Maximum="240"
+                                <Slider x:Name="CpsSlider" Style="{StaticResource ModernSlider}" Minimum="1" Maximum="144"
                                         IsSnapToTickEnabled="True" TickFrequency="1" Margin="0,14,0,0" ValueChanged="CpsSlider_ValueChanged"/>
 
                                 <UniformGrid Columns="6" Margin="-3,12,-3,0">
@@ -114,12 +114,12 @@
                                             <Setter Property="FontSize" Value="12"/>
                                         </Style>
                                     </UniformGrid.Resources>
+                                    <Button Content="20" Tag="20" Click="Preset_Click"/>
                                     <Button Content="30" Tag="30" Click="Preset_Click"/>
                                     <Button Content="60" Tag="60" Click="Preset_Click" ToolTip="1 clic par image à 60 FPS"/>
                                     <Button Content="100" Tag="100" Click="Preset_Click"/>
                                     <Button Content="120" Tag="120" Click="Preset_Click" ToolTip="Le plus fiable à 240 FPS : chaque clic dure 2 images"/>
-                                    <Button Content="144" Tag="144" Click="Preset_Click" ToolTip="1 clic par image à 144 FPS"/>
-                                    <Button Content="MAX" Tag="240" Click="Preset_Click" ToolTip="240 clics/s : 1 clic par image à 240 FPS"/>
+                                    <Button Content="MAX" Tag="144" Click="Preset_Click" ToolTip="144 clics/s : 1 clic par image à 144 FPS"/>
                                 </UniformGrid>
                             </StackPanel>
                         </Border>
