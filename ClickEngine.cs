@@ -18,7 +18,7 @@ public enum EngineState { Idle, Clicking, PausedOwnWindow, PausedNotRoblox }
 /// </summary>
 public sealed class ClickEngine : IDisposable
 {
-    public const int MaxCps = 100;
+    public const int MaxCps = 240; // 1 click per frame at Roblox's highest FPS cap
 
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _wake = new(false);

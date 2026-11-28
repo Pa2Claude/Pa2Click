@@ -10,7 +10,7 @@
 
 ## Fonctionnalités
 
-- **Vitesse précise de 1 à 100 clics/s**, avec un curseur, une saisie directe et des préréglages (10, 20, 30, 50, 75, MAX).
+- **Vitesse précise de 1 à 240 clics/s**, avec un curseur, une saisie directe et des préréglages calés sur les limites de FPS de Roblox (30, 60, 100, 120, 144, MAX = 240).
 - **Un seul raccourci** : un appui lance, un nouvel appui arrête. N'importe quelle touche du clavier ou un bouton latéral de souris (Souris 4 / Souris 5). Par défaut : `F6`.
 - **Bouton gauche, droit ou milieu.**
 - **Mode « Uniquement dans Roblox »** : les clics se mettent en pause dès que Roblox n'est plus la fenêtre active, pour ne jamais cliquer ailleurs par erreur.
@@ -19,13 +19,22 @@
 - **Thème Système / Clair / Sombre** et **couleur d'accent personnalisable** : roue de couleur, luminosité, code hexadécimal et couleurs prêtes.
 - Réglages enregistrés automatiquement.
 
-## Pourquoi 100 clics/s maximum ?
+## Pourquoi 240 clics/s maximum ?
 
-Roblox lit la souris une fois par image (60 à 240 fois par seconde selon ta limite de FPS). Au-delà d'environ 100 clics/s, les clics en trop s'empilent dans la file d'entrée du jeu : Roblox se met à laguer et les clics finissent par ne plus être pris en compte.
+Roblox avance image par image, 60 à 240 fois par seconde selon ta « Limite de FPS ». Envoyer plus de clics que d'images ne sert à rien : les clics en trop sont fusionnés ou s'empilent dans la file d'entrée du jeu. Le jeu se met alors à laguer et les clics finissent par ne plus compter. C'est ce qui arrive à 1000 clics/s. 240 clics/s correspond à **1 clic par image à 240 FPS**.
 
-Pa2Click envoie donc chaque clic proprement : appui, court maintien, puis relâchement, à intervalle régulier. Il n'occupe quasiment pas le processeur.
+| Vitesse | Pour qui |
+|---|---|
+| **120** | Le plus fiable à 240 FPS : chaque clic dure 2 images, donc il est sûr d'être vu. |
+| **144 / 240** | 1 clic par image, à condition que ton PC tienne vraiment 144 ou 240 FPS dans le jeu. |
+| **60** | Si tu joues avec la limite de FPS par défaut (60). |
 
-**Conseil :** dans les paramètres de Roblox, monte la « Limite de FPS » à 240 pour que le plus de clics possible soient comptés. Si un jeu précis lag encore, baisse la vitesse à 50–75.
+Pa2Click envoie chaque clic proprement : appui, court maintien, puis relâchement, à intervalle régulier. Il n'occupe quasiment pas le processeur.
+
+**Conseil :**
+- Dans les paramètres de Roblox, mets la « Limite de FPS » à 240.
+- Teste ensuite 120, 144 et 240 dans un jeu de type *CPS test*, et garde la vitesse qui donne le plus de clics comptés sans lag.
+- Beaucoup de jeux ont aussi un délai minimum entre deux clics côté serveur : au-delà, aller plus vite ne change rien.
 
 ## Installation
 
