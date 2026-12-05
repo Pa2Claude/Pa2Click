@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 namespace Pa2Click;
 
@@ -31,8 +30,10 @@ public sealed class ClickEngine : IDisposable
 
     public volatile int Cps = 50;
     public volatile MouseButtonKind Button = MouseButtonKind.Left;
-    public volatile bool RobloxOnly = true;
-    public IntPtr OwnWindow;
+    private readonly ForegroundGate _gate = new();
+
+    public bool RobloxOnly { get => _gate.RobloxOnly; set => _gate.RobloxOnly = value; }
+    public IntPtr OwnWindow { get => _gate.OwnWindow; set => _gate.OwnWindow = value; }
 
     public volatile EngineState State = EngineState.Idle;
 
@@ -78,7 +79,7 @@ public sealed class ClickEngine : IDisposable
                     continue;
                 }
 
-                var gate = CheckForeground(sw.ElapsedMilliseconds);
+                var gate = _gate.Check(sw.ElapsedMilliseconds);
                 if (gate != EngineState.Clicking)
                 {
                     State = gate;
@@ -132,7 +133,7 @@ public sealed class ClickEngine : IDisposable
 
     private void Send(uint flags)
     {
-        _input[0].mi.dwFlags = flags;
+        _input[0].u.mi.dwFlags = flags;
         Native.SendInput(1, _input, Native.InputSize);
     }
 
@@ -162,58 +163,6 @@ public sealed class ClickEngine : IDisposable
             }
         }
         Thread.Sleep(1);
-    }
-
-    // ---- Foreground gating ----
-    private long _lastCheckMs = long.MinValue / 2;
-    private EngineState _lastGate = EngineState.Clicking;
-    private IntPtr _cachedHwnd;
-    private bool _cachedIsRoblox;
-
-    private EngineState CheckForeground(long nowMs)
-    {
-        if (nowMs - _lastCheckMs < 30) return _lastGate;
-        _lastCheckMs = nowMs;
-
-        IntPtr fg = Native.GetForegroundWindow();
-        EngineState gate;
-        if (fg != IntPtr.Zero && fg == OwnWindow) gate = EngineState.PausedOwnWindow;
-        else if (RobloxOnly && !IsRoblox(fg)) gate = EngineState.PausedNotRoblox;
-        else gate = EngineState.Clicking;
-
-        _lastGate = gate;
-        return gate;
-    }
-
-    private bool IsRoblox(IntPtr hwnd)
-    {
-        if (hwnd == IntPtr.Zero) return false;
-        if (hwnd == _cachedHwnd) return _cachedIsRoblox;
-
-        bool result;
-        try
-        {
-            var sb = new StringBuilder(256);
-            Native.GetWindowText(hwnd, sb, sb.Capacity);
-            if (sb.ToString().Equals("Roblox", StringComparison.OrdinalIgnoreCase))
-            {
-                result = true;
-            }
-            else
-            {
-                Native.GetWindowThreadProcessId(hwnd, out uint pid);
-                using var p = Process.GetProcessById((int)pid);
-                result = p.ProcessName.StartsWith("Roblox", StringComparison.OrdinalIgnoreCase);
-            }
-        }
-        catch
-        {
-            result = false;
-        }
-
-        _cachedHwnd = hwnd;
-        _cachedIsRoblox = result;
-        return result;
     }
 
     public void Dispose()

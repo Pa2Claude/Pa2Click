@@ -11,6 +11,12 @@ public sealed class AppSettings
     public MouseButtonKind Button { get; set; } = MouseButtonKind.Left;
     public int HotkeyVk { get; set; } = 0x75; // F6
     public bool RobloxOnly { get; set; } = true;
+
+    // Key hold ("Maintien" tab)
+    public int HoldKeyVk { get; set; } = 0x45;    // E
+    public int HoldHotkeyVk { get; set; } = 0x76; // F7
+    public bool HoldRepeat { get; set; } = true;
+
     public bool Topmost { get; set; }
     public AppTheme Theme { get; set; } = AppTheme.System;
     public string Accent { get; set; } = DefaultAccent;

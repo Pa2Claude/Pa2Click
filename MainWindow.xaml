@@ -30,6 +30,7 @@
                         <Border Style="{StaticResource SegmentHost}" Margin="20,0,0,0" VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton x:Name="TabClicker" Style="{StaticResource Segment}" GroupName="Tabs" Content="Clicker" Checked="Tab_Checked"/>
+                                <RadioButton x:Name="TabHold" Style="{StaticResource Segment}" GroupName="Tabs" Content="Maintien" Checked="Tab_Checked"/>
                                 <RadioButton x:Name="TabSettings" Style="{StaticResource Segment}" GroupName="Tabs" Content="Réglages" Checked="Tab_Checked"/>
                             </StackPanel>
                         </Border>
@@ -173,6 +174,102 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+                    </StackPanel>
+
+                    <!-- ============ Key hold page ============ -->
+                    <StackPanel x:Name="HoldPage" Visibility="Hidden">
+
+                        <!-- Status + start -->
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <DockPanel Grid.ColumnSpan="2">
+                                    <Ellipse x:Name="HoldStatusDot" Width="8" Height="8" Fill="{DynamicResource DimBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="HoldStatusText" Text="PRÊT" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                </DockPanel>
+
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0">
+                                    <Border Style="{StaticResource Keycap}" Padding="14,2" MinWidth="50">
+                                        <TextBlock x:Name="HoldKeyBigText" Text="E" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="maintenue" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"
+                                               VerticalAlignment="Bottom" Margin="10,0,0,6"/>
+                                </StackPanel>
+
+                                <Button x:Name="HoldStartButton" Grid.Row="1" Grid.Column="1" Style="{StaticResource PrimaryButton}"
+                                        Width="190" Height="46" VerticalAlignment="Center" Margin="0,8,0,0" Click="HoldStartButton_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="HoldStartText" Text="Démarrer" VerticalAlignment="Center"/>
+                                        <Border BorderThickness="1" CornerRadius="5" Padding="7,1" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.75"
+                                                BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                                            <TextBlock x:Name="HoldStartKeyText" Text="F7" FontFamily="{StaticResource MonoFont}" FontSize="12"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+
+                        <!-- Options -->
+                        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                            <StackPanel>
+                                <Grid>
+                                    <StackPanel Margin="0,0,170,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Touche à maintenir" Style="{StaticResource RowLabel}"/>
+                                        <TextBlock Text="Une touche du clavier." Style="{StaticResource SubLabel}"/>
+                                    </StackPanel>
+                                    <Button x:Name="HoldKeyButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Click="HoldKeyButton_Click" ToolTip="Clique puis appuie sur la touche à maintenir. Échap pour annuler.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Style="{StaticResource Keycap}">
+                                                <TextBlock x:Name="HoldKeyText" Text="E" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                            <TextBlock x:Name="HoldKeyHint" Text="Modifier" Foreground="{DynamicResource MutedBrush}" Margin="10,0,2,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                                <Grid>
+                                    <StackPanel Margin="0,0,170,0" VerticalAlignment="Center">
+                                        <TextBlock Text="Raccourci" Style="{StaticResource RowLabel}"/>
+                                        <TextBlock Text="Mets le même que le clicker pour tout lancer d'un coup." Style="{StaticResource SubLabel}"/>
+                                    </StackPanel>
+                                    <Button x:Name="HoldHotkeyButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Click="HoldHotkeyButton_Click" ToolTip="Clique puis appuie sur une touche (clavier ou bouton latéral de souris). Échap pour annuler.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Style="{StaticResource Keycap}">
+                                                <TextBlock x:Name="HoldHotkeyText" Text="F7" FontFamily="{StaticResource MonoFont}" FontSize="12" FontWeight="SemiBold"/>
+                                            </Border>
+                                            <TextBlock x:Name="HoldHotkeyHint" Text="Modifier" Foreground="{DynamicResource MutedBrush}" Margin="10,0,2,0" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,12"/>
+
+                                <Grid>
+                                    <StackPanel Margin="0,0,56,0">
+                                        <TextBlock Text="Répéter la touche" Style="{StaticResource RowLabel}"/>
+                                        <TextBlock Text="Comme un vrai appui long : la touche se répète après un court délai." Style="{StaticResource SubLabel}"/>
+                                    </StackPanel>
+                                    <CheckBox x:Name="RepeatSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right"
+                                              Checked="RepeatSwitch_Changed" Unchecked="RepeatSwitch_Changed"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Margin="4,12,4,0" Style="{StaticResource SubLabel}"
+                                   Text="Suit l'option « Uniquement dans Roblox » de l'onglet Clicker : la touche est relâchée dès que Roblox n'est plus au premier plan, et quand tu arrêtes."/>
                     </StackPanel>
 
                     <!-- ============ Settings page ============ -->

@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private const double WheelSize = 168;
 
     private readonly ClickEngine _engine = new();
+    private readonly KeyHolder _holder = new(SystemParameters.KeyboardDelay, SystemParameters.KeyboardSpeed);
     private readonly HotkeyWatcher _hotkeys = new();
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly DispatcherTimer _uiTimer;
@@ -26,8 +27,11 @@ public partial class MainWindow : Window
     private bool _ready;
     private bool _syncingCps;
     private bool _syncingColor;
-    private bool _capturing;
+    private enum CaptureTarget { None, ClickerHotkey, HoldHotkey, HoldKey }
+    private CaptureTarget _capture;
+    private bool _capturing => _capture != CaptureTarget.None;
     private string _lastStatusKey = "";
+    private string _lastHoldStatusKey = "";
 
     // Current accent in HSV (kept separately so hue survives a 0 brightness / 0 saturation).
     private double _h, _s, _v;
@@ -43,7 +47,7 @@ public partial class MainWindow : Window
         ApplySettings();
         _ready = true;
 
-        _hotkeys.KeyStateChanged += OnHotkeyState;
+        _hotkeys.KeyPressed += OnHotkeyPressed;
         _hotkeys.KeyCaptured += OnHotkeyCaptured;
         SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
 
@@ -56,7 +60,9 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        _engine.OwnWindow = new WindowInteropHelper(this).Handle;
+        var hwnd = new WindowInteropHelper(this).Handle;
+        _engine.OwnWindow = hwnd;
+        _holder.OwnWindow = hwnd;
     }
 
     private void ScheduleSave()
@@ -82,9 +88,14 @@ public partial class MainWindow : Window
         }
 
         SetHotkey(_settings.HotkeyVk);
+        SetHoldHotkey(_settings.HoldHotkeyVk);
+        SetHoldKey(_settings.HoldKeyVk);
+        RepeatSwitch.IsChecked = _settings.HoldRepeat;
+        _holder.Repeat = _settings.HoldRepeat;
 
         RobloxSwitch.IsChecked = _settings.RobloxOnly;
         _engine.RobloxOnly = _settings.RobloxOnly;
+        _holder.RobloxOnly = _settings.RobloxOnly;
         TopmostSwitch.IsChecked = _settings.Topmost;
         Topmost = _settings.Topmost;
 
@@ -114,6 +125,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         _engine.SetActive(false);
+        _holder.SetActive(false);
         SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
         _settings.WindowLeft = Left;
         _settings.WindowTop = Top;
@@ -122,6 +134,7 @@ public partial class MainWindow : Window
         _uiTimer.Stop();
         _hotkeys.Dispose();
         _engine.Dispose();
+        _holder.Dispose(); // releases the held key if any
         base.OnClosing(e);
     }
 
@@ -129,11 +142,11 @@ public partial class MainWindow : Window
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (ClickerPage is null || SettingsPage is null) return;
-        bool settings = sender == TabSettings;
-        // Hidden (not Collapsed) keeps both pages measured, so the window never changes size.
-        ClickerPage.Visibility = settings ? Visibility.Hidden : Visibility.Visible;
-        SettingsPage.Visibility = settings ? Visibility.Visible : Visibility.Hidden;
+        if (ClickerPage is null || HoldPage is null || SettingsPage is null) return;
+        // Hidden (not Collapsed) keeps every page measured, so the window never changes size.
+        ClickerPage.Visibility = sender == TabClicker ? Visibility.Visible : Visibility.Hidden;
+        HoldPage.Visibility = sender == TabHold ? Visibility.Visible : Visibility.Hidden;
+        SettingsPage.Visibility = sender == TabSettings ? Visibility.Visible : Visibility.Hidden;
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -207,8 +220,9 @@ public partial class MainWindow : Window
     {
         bool on = RobloxSwitch.IsChecked == true;
         _engine.RobloxOnly = on;
+        _holder.RobloxOnly = on;
         _settings.RobloxOnly = on;
-        _lastStatusKey = "";
+        _lastStatusKey = _lastHoldStatusKey = "";
         ScheduleSave();
     }
 
@@ -222,26 +236,57 @@ public partial class MainWindow : Window
 
     // ================================================================== hotkey
 
+    private void UpdateWatchedHotkeys() => _hotkeys.SetWatched(_settings.HotkeyVk, _settings.HoldHotkeyVk);
+
     private void SetHotkey(int vk)
     {
-        _hotkeys.Vk = vk;
         _settings.HotkeyVk = vk;
         string name = KeyName(vk);
         HotkeyText.Text = name;
         StartKeyText.Text = name;
         HotkeyHint.Text = "Modifier";
+        UpdateWatchedHotkeys();
         _lastStatusKey = "";
         ScheduleSave();
     }
 
-    private void HotkeyButton_Click(object sender, RoutedEventArgs e)
+    private void SetHoldHotkey(int vk)
+    {
+        _settings.HoldHotkeyVk = vk;
+        string name = KeyName(vk);
+        HoldHotkeyText.Text = name;
+        HoldStartKeyText.Text = name;
+        HoldHotkeyHint.Text = "Modifier";
+        UpdateWatchedHotkeys();
+        _lastHoldStatusKey = "";
+        ScheduleSave();
+    }
+
+    private void SetHoldKey(int vk)
+    {
+        _settings.HoldKeyVk = vk;
+        _holder.Vk = vk;
+        string name = KeyName(vk);
+        HoldKeyText.Text = name;
+        HoldKeyBigText.Text = name;
+        HoldKeyHint.Text = "Modifier";
+        _lastHoldStatusKey = "";
+        ScheduleSave();
+    }
+
+    private void HotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(CaptureTarget.ClickerHotkey, HotkeyText, HotkeyHint);
+    private void HoldHotkeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(CaptureTarget.HoldHotkey, HoldHotkeyText, HoldHotkeyHint);
+    private void HoldKeyButton_Click(object sender, RoutedEventArgs e) => BeginCapture(CaptureTarget.HoldKey, HoldKeyText, HoldKeyHint);
+
+    private void BeginCapture(CaptureTarget target, TextBlock keyText, TextBlock hint)
     {
         if (_capturing) return;
-        _capturing = true;
+        _capture = target;
         _engine.SetActive(false);
-        HotkeyText.Text = "…";
-        HotkeyHint.Text = "Appuie sur une touche";
-        _hotkeys.BeginCapture();
+        _holder.SetActive(false);
+        keyText.Text = "…";
+        hint.Text = "Appuie sur une touche";
+        _hotkeys.BeginCapture(keyboardOnly: target == CaptureTarget.HoldKey);
         RefreshLive();
     }
 
@@ -249,16 +294,65 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
-            _capturing = false;
-            SetHotkey(vk > 0 ? vk : _settings.HotkeyVk);
+            var target = _capture;
+            _capture = CaptureTarget.None;
+
+            // The held key can never also be a hotkey: its injected presses would trigger it.
+            switch (target)
+            {
+                case CaptureTarget.ClickerHotkey:
+                    if (vk > 0 && vk == _settings.HoldKeyVk) { SetHotkey(_settings.HotkeyVk); Flash(HotkeyHint, "C'est la touche maintenue"); }
+                    else SetHotkey(vk > 0 ? vk : _settings.HotkeyVk);
+                    break;
+                case CaptureTarget.HoldHotkey:
+                    if (vk > 0 && vk == _settings.HoldKeyVk) { SetHoldHotkey(_settings.HoldHotkeyVk); Flash(HoldHotkeyHint, "C'est la touche maintenue"); }
+                    else SetHoldHotkey(vk > 0 ? vk : _settings.HoldHotkeyVk);
+                    break;
+                case CaptureTarget.HoldKey:
+                    if (vk > 0 && (vk == _settings.HotkeyVk || vk == _settings.HoldHotkeyVk)) { SetHoldKey(_settings.HoldKeyVk); Flash(HoldKeyHint, "Déjà un raccourci"); }
+                    else SetHoldKey(vk > 0 ? vk : _settings.HoldKeyVk);
+                    break;
+            }
+
+            _lastStatusKey = _lastHoldStatusKey = "";
             RefreshLive();
         });
     }
 
-    // Hotkey thread: one press starts, next press stops.
-    private void OnHotkeyState(bool down)
+    /// <summary>Shows a short message in place of "Modifier" for 2 seconds.</summary>
+    private void Flash(TextBlock hint, string message)
     {
-        if (down) _engine.SetActive(!_engine.IsActive);
+        hint.Text = message;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (!_capturing) hint.Text = "Modifier";
+        };
+        timer.Start();
+    }
+
+    // Hotkey thread: one press starts, next press stops. When both features share the
+    // same key, they start and stop together.
+    private void OnHotkeyPressed(int vk)
+    {
+        bool clicker = vk == _settings.HotkeyVk;
+        bool hold = vk == _settings.HoldHotkeyVk;
+
+        if (clicker && hold)
+        {
+            bool start = !(_engine.IsActive || _holder.IsActive);
+            _engine.SetActive(start);
+            _holder.SetActive(start);
+        }
+        else if (clicker)
+        {
+            _engine.SetActive(!_engine.IsActive);
+        }
+        else if (hold)
+        {
+            _holder.SetActive(!_holder.IsActive);
+        }
     }
 
     private static string KeyName(int vk) => vk switch
@@ -286,6 +380,21 @@ public partial class MainWindow : Window
         if (_capturing) return;
         _engine.SetActive(!_engine.IsActive);
         RefreshLive();
+    }
+
+    private void HoldStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_capturing) return;
+        _holder.SetActive(!_holder.IsActive);
+        RefreshLive();
+    }
+
+    private void RepeatSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        bool on = RepeatSwitch.IsChecked == true;
+        _holder.Repeat = on;
+        _settings.HoldRepeat = on;
+        ScheduleSave();
     }
 
     // ================================================================== theme
@@ -460,50 +569,60 @@ public partial class MainWindow : Window
 
         LiveCpsText.Text = cps.ToString("0");
 
-        bool active = _engine.IsActive;
-        var state = _engine.State;
-        string key = KeyName(_hotkeys.Vk).ToUpperInvariant();
+        UpdateStatus(_engine.IsActive, _engine.State, _settings.HotkeyVk, "ACTIF",
+                     StatusDot, StatusText, StartButton, StartText, ref _lastStatusKey);
+
+        string held = KeyName(_settings.HoldKeyVk).ToUpperInvariant();
+        UpdateStatus(_holder.IsActive, _holder.State, _settings.HoldHotkeyVk, $"ACTIF — {held} MAINTENUE",
+                     HoldStatusDot, HoldStatusText, HoldStartButton, HoldStartText, ref _lastHoldStatusKey);
+    }
+
+    /// <summary>Status line + start/stop button of one tab (clicker or key hold).</summary>
+    private void UpdateStatus(bool active, EngineState state, int hotkeyVk, string activeText,
+                              Ellipse dot, TextBlock label, Button button, TextBlock buttonText, ref string last)
+    {
+        string key = KeyName(hotkeyVk).ToUpperInvariant();
 
         string statusKey, text, brushKey;
         if (_capturing)
         {
-            statusKey = "capture"; text = "CHOIX DU RACCOURCI… (ÉCHAP = ANNULER)"; brushKey = "AmberBrush";
+            statusKey = "capture"; text = "CHOIX D'UNE TOUCHE… (ÉCHAP = ANNULER)"; brushKey = "AmberBrush";
         }
         else if (!active)
         {
-            statusKey = "idle"; text = $"PRÊT — {key} POUR LANCER"; brushKey = "DimBrush";
+            statusKey = "idle" + key; text = $"PRÊT — {key} POUR LANCER"; brushKey = "DimBrush";
         }
         else
         {
-            statusKey = state.ToString();
+            statusKey = state + activeText;
             (text, brushKey) = state switch
             {
-                EngineState.Clicking => ("ACTIF", "GreenBrush"),
+                EngineState.Clicking => (activeText, "GreenBrush"),
                 EngineState.PausedOwnWindow => (_engine.RobloxOnly ? "EN ATTENTE — PASSE SUR ROBLOX" : "EN ATTENTE — PASSE SUR TON JEU", "AmberBrush"),
                 EngineState.PausedNotRoblox => ("PAUSE — ROBLOX N'EST PAS ACTIF", "AmberBrush"),
                 _ => ("DÉMARRAGE…", "AmberBrush"),
             };
         }
 
-        if (statusKey == _lastStatusKey) return;
-        _lastStatusKey = statusKey;
+        if (statusKey == last) return;
+        last = statusKey;
 
-        StatusText.Text = text;
-        StatusDot.SetResourceReference(Shape.FillProperty, brushKey);
-        StatusText.SetResourceReference(TextBlock.ForegroundProperty, brushKey == "DimBrush" ? "MutedBrush" : brushKey);
+        label.Text = text;
+        dot.SetResourceReference(Shape.FillProperty, brushKey);
+        label.SetResourceReference(TextBlock.ForegroundProperty, brushKey == "DimBrush" ? "MutedBrush" : brushKey);
 
-        StartButton.IsEnabled = !_capturing;
+        button.IsEnabled = !_capturing;
         if (active)
         {
-            StartButton.SetResourceReference(BackgroundProperty, "RedBrush");
-            StartButton.Foreground = Brushes.White;
-            StartText.Text = "Arrêter";
+            button.SetResourceReference(BackgroundProperty, "RedBrush");
+            button.Foreground = Brushes.White;
+            buttonText.Text = "Arrêter";
         }
         else
         {
-            StartButton.ClearValue(BackgroundProperty);
-            StartButton.ClearValue(ForegroundProperty);
-            StartText.Text = "Démarrer";
+            button.ClearValue(BackgroundProperty);
+            button.ClearValue(ForegroundProperty);
+            buttonText.Text = "Démarrer";
         }
     }
 }

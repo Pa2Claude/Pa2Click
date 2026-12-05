@@ -13,6 +13,7 @@
 - **Vitesse précise de 1 à 144 clics/s**, avec un curseur, une saisie directe et des préréglages (20, 30, 60, 100, 120, MAX = 144).
 - **Un seul raccourci** : un appui lance, un nouvel appui arrête. N'importe quelle touche du clavier ou un bouton latéral de souris (Souris 4 / Souris 5). Par défaut : `F6`.
 - **Bouton gauche, droit ou milieu.**
+- **Maintien de touche** (onglet *Maintien*) : choisis une touche du clavier (par exemple `E`, `W` ou `Shift`) et Pa2Click la garde enfoncée comme si tu restais le doigt dessus, avec la répétition d'un vrai appui long (désactivable). Elle a son propre raccourci (`F7` par défaut). Mets le même raccourci que le clicker pour tout lancer et arrêter d'un coup.
 - **Mode « Uniquement dans Roblox »** : les clics se mettent en pause dès que Roblox n'est plus la fenêtre active, pour ne jamais cliquer ailleurs par erreur.
 - **Compteur de CPS en direct.**
 - **Toujours au premier plan** (optionnel).
@@ -67,7 +68,9 @@ L'exécutable est créé dans `dist\Pa2Click.exe`.
 | Fichier | Rôle |
 |---|---|
 | `ClickEngine.cs` | Moteur de clic : thread dédié, minuterie haute précision, envoi via `SendInput`, détection de Roblox au premier plan |
-| `HotkeyWatcher.cs` | Raccourci global (clavier et boutons latéraux de souris) |
+| `KeyHolder.cs` | Maintien de touche : appui, répétition et relâchement via `SendInput` (scan codes) |
+| `ForegroundGate.cs` | Pause quand Pa2Click ou une autre fenêtre que Roblox est au premier plan |
+| `HotkeyWatcher.cs` | Raccourcis globaux (clavier et boutons latéraux de souris), partageables |
 | `ThemeManager.cs` | Thème clair/sombre et couleur d'accent |
 | `MainWindow.xaml(.cs)` | Interface : onglets Clicker et Réglages |
 | `AppSettings.cs` | Sauvegarde des réglages |

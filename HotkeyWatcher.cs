@@ -1,26 +1,25 @@
 namespace Pa2Click;
 
 /// <summary>
-/// Polls the hotkey with GetAsyncKeyState so it works globally (even while Roblox has focus),
-/// supports keyboard keys and mouse side buttons, and gives both press and release (hold mode).
+/// Polls the hotkeys with GetAsyncKeyState so they work globally (even while Roblox has focus).
+/// Supports keyboard keys and mouse side buttons, several hotkeys at once (they may be the
+/// same key), and a capture mode to let the user pick a new key.
 /// </summary>
 public sealed class HotkeyWatcher : IDisposable
 {
     private readonly Thread _thread;
+    private readonly bool[] _prev = new bool[256];
     private volatile bool _disposed;
     private volatile bool _capturing;
     private volatile bool _captureInit;
-    private readonly bool[] _prev = new bool[256];
+    private volatile bool _captureKeyboardOnly;
+    private volatile int[] _watched = Array.Empty<int>();
 
-    public volatile int Vk = 0x75; // F6
-
-    /// <summary>Raised on the watcher thread: true = pressed, false = released.</summary>
-    public event Action<bool>? KeyStateChanged;
+    /// <summary>Raised on the watcher thread when a watched key goes down.</summary>
+    public event Action<int>? KeyPressed;
 
     /// <summary>Raised on the watcher thread with the captured VK, or -1 if cancelled (Esc).</summary>
     public event Action<int>? KeyCaptured;
-
-    public bool IsCapturing => _capturing;
 
     public HotkeyWatcher()
     {
@@ -28,20 +27,24 @@ public sealed class HotkeyWatcher : IDisposable
         _thread.Start();
     }
 
-    public void BeginCapture()
+    public void SetWatched(params int[] vks) => _watched = vks.Where(v => v is > 0 and < 256).Distinct().ToArray();
+
+    /// <param name="keyboardOnly">Refuse mouse buttons (used for the key to hold).</param>
+    public void BeginCapture(bool keyboardOnly = false)
     {
+        _captureKeyboardOnly = keyboardOnly;
         _captureInit = true;
         _capturing = true;
     }
 
     private static bool IsDown(int vk) => (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
 
-    // Left/right/middle mouse are excluded: they are what we click with.
-    private static bool Excluded(int vk) => vk is 0x01 or 0x02 or 0x04 or 0x03;
+    private bool Excluded(int vk) =>
+        vk is 0x01 or 0x02 or 0x03 or 0x04            // left/right/middle mouse: we click with them
+        || (_captureKeyboardOnly && vk is 0x05 or 0x06); // side buttons, when a keyboard key is required
 
     private void Loop()
     {
-        bool prev = false;
         while (!_disposed)
         {
             if (_capturing)
@@ -58,8 +61,8 @@ public sealed class HotkeyWatcher : IDisposable
                     bool down = IsDown(vk);
                     if (down && !_prev[vk])
                     {
+                        _prev[vk] = true; // currently held: it must be released before it can fire
                         _capturing = false;
-                        prev = true; // the new key is currently held: don't fire on it
                         KeyCaptured?.Invoke(vk == 0x1B ? -1 : vk);
                         break;
                     }
@@ -68,11 +71,11 @@ public sealed class HotkeyWatcher : IDisposable
             }
             else
             {
-                bool down = IsDown(Vk);
-                if (down != prev)
+                foreach (int vk in _watched)
                 {
-                    prev = down;
-                    KeyStateChanged?.Invoke(down);
+                    bool down = IsDown(vk);
+                    if (down && !_prev[vk]) KeyPressed?.Invoke(vk);
+                    _prev[vk] = down;
                 }
             }
 
